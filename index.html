@@ -772,10 +772,11 @@ function wireOther(e, d, n, root){
     let alive = true, url = null, blob = null;
     const name = `gutschein-tuerchen-${String(n).padStart(2,'0')}.png`;
     cleanup.push(() => { alive = false; if(url) URL.revokeObjectURL(url); });
-    drawVoucher(d, n, e)
-      .then(c => new Promise(res => c.toBlob(res, 'image/png')))
+    renderVoucher(d, n, e)
+      .then(c => new Promise(res => c.toBlob(b => { c.width = c.height = 0; res(b); }, 'image/png')))
       .then(b => {
         if(!alive) return;
+        if(!b) throw new Error('toBlob lieferte kein Bild');
         blob = b; url = URL.createObjectURL(b);
         btn.disabled = false;
         btn.innerHTML = `${icon('i-download')}Als Bild speichern`;
@@ -810,6 +811,27 @@ $('#lbSave').onclick = async () => {
 
 /* ================= Ticket als PNG zeichnen ================= */
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+
+/* iPhone-Safari lässt Fotos aus blob:-Adressen beim Zeichnen auf Canvas manchmal leer.
+   Deshalb gibt es drei Wege, ein Foto zu laden; geprüft wird nach dem Zeichnen (photoBlank). */
+async function loadPhoto(id, way){
+  const blob = BLOBS[id];
+  if(way === 0 && blob && window.createImageBitmap){
+    try{ return await createImageBitmap(blob); }catch(e){ /* nächster Weg */ }
+  }
+  let src = asset(id), own = null;
+  if(way >= 2 && blob) src = own = URL.createObjectURL(blob);   // eigene Adresse, nicht mit dem Foto im Türchen geteilt
+  try{
+    const img = await loadImg(src);
+    if(img.decode) try{ await img.decode(); }catch(e){}
+    return img;
+  }finally{ if(own) setTimeout(() => URL.revokeObjectURL(own), 1000); }
+}
+function photoBlank(ctx, pts){
+  try{
+    return pts.every(([x, y]) => { const p = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data; return p[0] >= 250 && p[1] >= 250 && p[2] >= 250; });
+  }catch(e){ return false; }
+}
 
 function drawCover(ctx, img, x, y, w, h){
   const s = Math.max(w / img.width, h / img.height);
@@ -870,13 +892,33 @@ function polaroid(ctx, img, cx, top, pw, ph, rot, cap, tape, capSize){
   for(let sx = -tw / 2; sx < tw / 2; sx += 14) ctx.fillRect(sx, -th / 2, 6, th);
   ctx.restore();
   ctx.restore();
-  return fh;
+  // Prüfpunkte im Fotobereich (3×3 Raster, mitgedreht), um ein leeres Polaroid zu erkennen
+  const pts = [], cos = Math.cos(rot), sin = Math.sin(rot), oy = -fh / 2 + pad + ph / 2;
+  for(const fx of [-.3, 0, .3]) for(const fy of [-.3, 0, .3]){
+    const lx = fx * pw, ly = oy + fy * ph;
+    pts.push([cx + lx * cos - ly * sin, top + fh / 2 + lx * sin + ly * cos]);
+  }
+  return pts;
 }
 
-async function drawVoucher(d, n, e = d.ext){
+/* Zeichnet den Gutschein; ist ein Foto leer geblieben, wird mit dem nächsten Ladeweg neu gezeichnet */
+async function renderVoucher(d, n, e = d.ext){
+  let c = null;
+  for(let way = 0; way < 3; way++){
+    if(c){ c.width = c.height = 0; }
+    const r = await drawVoucher(d, n, e, way);
+    c = r.canvas;
+    if(!r.blank) return c;
+    console.warn(`Türchen ${n}: Foto im Gutschein leer (Weg ${way}), versuche nächsten Weg`);
+  }
+  return c;
+}
+
+async function drawVoucher(d, n, e = d.ext, way = 0){
   const pal = PAL[e.color] || PAL.rose;
   await Promise.all(['400 60px Fraunces','600 44px Caveat','700 26px Nunito','400 26px Nunito'].map(f => document.fonts.load(f)));
-  const imgs = await Promise.all(d.imgs.map(s => loadImg(asset(s))));
+  const imgs = [];
+  for(const s of d.imgs) imgs.push(await loadPhoto(s, way));   // nacheinander, schont den iPhone-Speicher
 
   const W = 1080, X = 80, TW = W - 160, STUB = 210, PADX = 60;
   const mctx = document.createElement('canvas').getContext('2d');
@@ -935,13 +977,16 @@ async function drawVoucher(d, n, e = d.ext){
   spaced(ctx, `ADVENT 2026  ·  TÜRCHEN ${n}`, W / 2, 210, 5, 'center');
 
   // --- Foto(s) ---
+  const checks = [];
   if(imgs.length > 1){
-    polaroid(ctx, imgs[0], 345, photoTop + 10, 400, 300, -0.07, d.caps[0], 'rgba(243,208,203,.9)', 36);
-    polaroid(ctx, imgs[1], 735, photoTop + 50, 400, 300, 0.06, d.caps[1], 'rgba(207,224,203,.92)', 36);
+    checks.push(polaroid(ctx, imgs[0], 345, photoTop + 10, 400, 300, -0.07, d.caps[0], 'rgba(243,208,203,.9)', 36));
+    checks.push(polaroid(ctx, imgs[1], 735, photoTop + 50, 400, 300, 0.06, d.caps[1], 'rgba(207,224,203,.92)', 36));
   } else {
     const pw = d.portrait ? 480 : 596, ph = d.portrait ? 600 : 447;
-    polaroid(ctx, imgs[0], W / 2, photoTop, pw, ph, -0.035, d.caps[0], 'rgba(243,208,203,.9)', 44);
+    checks.push(polaroid(ctx, imgs[0], W / 2, photoTop, pw, ph, -0.035, d.caps[0], 'rgba(243,208,203,.9)', 44));
   }
+  imgs.forEach(i => { if(i.close) i.close(); });
+  const blank = checks.some(pts => photoBlank(ctx, pts));
 
   // --- Ticket (eigene Ebene, damit die Kerben ausgestanzt werden können) ---
   const t = document.createElement('canvas'); t.width = TW; t.height = TH;
@@ -963,6 +1008,7 @@ async function drawVoucher(d, n, e = d.ext){
   ctx.shadowColor = 'rgba(110,70,60,.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 6;
   ctx.drawImage(t, X, ticketY);
   ctx.restore();
+  t.width = t.height = 0;
 
   // Text im Ticket
   let ty = ticketY + 70 + 34;
@@ -998,7 +1044,7 @@ async function drawVoucher(d, n, e = d.ext){
   heart(ctx, W / 2 - fw / 2 - 40, fy - 16, 30, '#E3A9A2');
   heart(ctx, W / 2 + fw / 2 + 40, fy - 16, 30, '#E3A9A2');
 
-  return c;
+  return {canvas: c, blank};
 }
 
 /* ================= Effekte ================= */
@@ -1045,7 +1091,7 @@ function toast(msg){
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const KEY_STORE = 'advent26-key';
 let KEY = null, META = null, NOW = null, todayN = 0, ADMIN = false, PFX = 'advent26-';
-const URLS = {};
+const URLS = {}, BLOBS = {};
 const asset = id => URLS[id] || '';
 const pad = n => String(n).padStart(2, '0');
 const b64enc = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -1094,7 +1140,8 @@ async function loadDays(upTo){
     const d = await decryptJSON(pad(n) + '.bin');
     await Promise.all(Object.entries(d.files || {}).map(async ([id, type]) => {
       if(URLS[id]) return;
-      URLS[id] = URL.createObjectURL(new Blob([await decrypt(await fetchBin(id + '.bin'))], {type}));
+      BLOBS[id] = new Blob([await decrypt(await fetchBin(id + '.bin'))], {type});
+      URLS[id] = URL.createObjectURL(BLOBS[id]);
     }));
     DAYS[n] = d;
   }));
