@@ -168,9 +168,24 @@ h1 em{font-style:italic;color:var(--berry)}
 .slideshow .slide.on .fg{animation:kb var(--per,9s) linear forwards}
 .slideshow.held .slide.on .fg{animation-play-state:paused}
 @keyframes kb{from{transform:scale(1)}to{transform:scale(1.07)}}
-.slideshow figcaption{position:relative;height:36px}
-.slideshow figcaption span{position:absolute;inset:6px 0 0;opacity:0;transition:opacity 1.6s ease}
-.slideshow figcaption span.on{opacity:1}
+.polaroid.slideshow{padding-bottom:12px}
+.slideshow .finale{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:18px;z-index:3;
+  background:radial-gradient(circle at 50% 40%,#FFF6DF,#F6E7BC)}
+.slideshow.fin .finale{display:flex;animation:finIn 1.6s ease both}
+@keyframes finIn{from{opacity:0}to{opacity:1}}
+.slideshow .finale .ext.letter{background:none;padding:0;width:100%}
+.slideshow.fin .envelope{cursor:default;animation:envDrop 1.8s cubic-bezier(.2,.8,.25,1) .3s both}
+@keyframes envDrop{from{transform:translateY(-70%) rotate(-8deg) scale(.85);opacity:0}to{transform:none;opacity:1}}
+.slideshow .envelope::after{transform-origin:top center;transition:transform .9s ease}
+.slideshow .seal{transition:transform .5s ease,opacity .5s ease}
+.slideshow.opening .seal{transform:scale(1.4);opacity:0}
+.slideshow.opening .envelope::after{transform:scaleY(-1)}
+.slideshow.read .slides{aspect-ratio:auto;min-height:var(--sq,300px);overflow:visible;background:radial-gradient(circle at 50% 40%,#FFF6DF,#F6E7BC)}
+.slideshow.read .slide{display:none}
+.slideshow.read .finale{position:relative;inset:auto;display:block;padding:14px 10px 16px;animation:none}
+.slideshow .finale .paper{transition:max-height 2.4s ease}
+.slideshow.read .finale .paper{max-height:1600px}
+.slideshow.read .finale .envelope{display:none}
 .ext.music{background:var(--lilac);padding-top:16px}
 .music-line{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-soft);margin:0 4px 10px}
 .music-line b{font-family:"Fraunces",serif;font-weight:400;font-size:17px;color:var(--ink)}
@@ -684,11 +699,13 @@ function slideshowList(){
   for(let k = 1; k <= 24; k++){ const d = DAYS[k]; if(d) d.imgs.forEach((id, i) => list.push({src:asset(id), cap:d.caps[i] || ''})); }
   return list;
 }
-function slideshowHTML(n){
+function slideshowHTML(n, letter){
   const list = slideshowList();
+  const paras = letter && letter.paras && letter.paras.length ? letter.paras.map(p => `<p>${esc(p)}</p>`).join('') : '';
   return `<figure class="polaroid slideshow held" style="--tape:${TAPES[n % TAPES.length]}">
-    <div class="slides">${list.map((s, i) => `<div class="slide${i ? '' : ' on'}"><img class="bg" src="${s.src}" alt=""><img class="fg" src="${s.src}" alt=""></div>`).join('')}</div>
-    <figcaption>${list.map((s, i) => `<span class="${i ? '' : 'on'}">${esc(s.cap)}</span>`).join('')}</figcaption>
+    <div class="slides">${list.map((s, i) => `<div class="slide${i ? '' : ' on'}"><img class="bg" src="${s.src}" alt=""><img class="fg" src="${s.src}" alt=""></div>`).join('')}
+      ${paras ? `<div class="finale"><div class="ext letter"><div class="envelope" aria-hidden="true"><span class="seal">${icon('i-heart-fill')}</span></div><div class="paper"><div class="txt">${paras}</div></div></div></div>` : ''}
+    </div>
   </figure>`;
 }
 function musicHTML(m, n){
@@ -708,7 +725,8 @@ function photosHTML(d, n, mystery){
 function openSheet(n){
   cleanup.forEach(f => f()); cleanup = [];
   const d = DAYS[n];
-  const exts = d ? [d.ext, ...(d.ext2 ? [d.ext2] : [])] : [];
+  const inShow = d && d.slideshow && d.ext && d.ext.type === 'letter';
+  const exts = d ? [...(inShow ? [] : [d.ext]), ...(d.ext2 ? [d.ext2] : [])] : [];
   const mystery = '';
   sheet.innerHTML = `
     <div class="grabber"></div>
@@ -720,7 +738,7 @@ function openSheet(n){
       <button class="close" aria-label="Schließen">${icon('i-x')}</button>
     </div>
     ${d ? `
-      ${d.slideshow ? slideshowHTML(n) : photosHTML(d, n, mystery)}
+      ${d.slideshow ? slideshowHTML(n, inShow ? d.ext : null) : photosHTML(d, n, mystery)}
       ${d.music && d.music.src ? musicHTML(d.music, n) : ''}
       ${exts.map((e, i) => `<div class="divider"><span>${icon(TYPES[e.type].icon)}${introFor(e)}</span></div>${renderExt(e, d, n)}`).join('')}
     ` : `
@@ -734,7 +752,7 @@ function openSheet(n){
   if(mRoot){
     const audio = wireSong(d.music, n, mRoot);
     const show = sheet.querySelector('.slideshow');
-    if(audio && show) wireSlideshow(audio, d.music, show);
+    if(audio && show) wireSlideshow(audio, d.music, show, n);
   }
   overlay.classList.add('show');
   sheet.classList.add('show');
@@ -874,26 +892,39 @@ function wireSong(e, n, root){
   return audio;
 }
 
-/* Diashow läuft mit der Musik: Bild = Stelle im Lied, Pause hält auch die Bilder an */
-function wireSlideshow(audio, m, show){
-  const slides = [...show.querySelectorAll('.slide')], caps = [...show.querySelectorAll('figcaption span')];
-  let cur = 0;
-  const per = () => (isFinite(audio.duration) ? audio.duration : m.dur) / slides.length;
+/* Diashow läuft mit der Musik: Bild = Stelle im Lied, Pause hält auch die Bilder an.
+   Etwa 30 Sekunden vor Liedende kommt der Brief in den Rahmen und öffnet sich von selbst. */
+const LETTER_REST = 34;   /* 30 s Lesezeit + gut 3 s Öffnen */
+function wireSlideshow(audio, m, show, n){
+  const slides = [...show.querySelectorAll('.slide')];
+  const hasLetter = !!show.querySelector('.finale');
+  const seenKey = PFX + 'finale-' + n;
+  let cur = 0, fin = false;
+  const total = () => isFinite(audio.duration) ? audio.duration : m.dur;
+  const letterAt = () => hasLetter ? Math.max(total() * .5, total() - LETTER_REST) : total();
+  const per = () => letterAt() / slides.length;
+  const finale = () => {
+    if(fin || !hasLetter) return;
+    fin = true; store.set(seenKey, true);
+    show.style.setProperty('--sq', show.querySelector('.slides').offsetHeight + 'px');
+    show.classList.add('fin');
+    setTimeout(() => show.classList.add('opening'), 2600);
+    setTimeout(() => show.classList.add('read'), 3700);
+  };
   const go = () => {
+    if(audio.currentTime >= letterAt() - .05 && audio.currentTime > 1) return finale();
     const i = Math.min(slides.length - 1, Math.floor(audio.currentTime / per()));
     show.style.setProperty('--per', per().toFixed(1) + 's');
-    if(i !== cur){
-      slides[cur].classList.remove('on'); caps[cur].classList.remove('on');
-      cur = i;
-      slides[cur].classList.add('on'); caps[cur].classList.add('on');
-    }
+    if(i !== cur){ slides[cur].classList.remove('on'); cur = i; slides[cur].classList.add('on'); }
   };
   const held = () => show.classList.toggle('held', audio.paused);
   audio.addEventListener('timeupdate', go);
   audio.addEventListener('loadedmetadata', go);
   ['play', 'playing', 'pause'].forEach(ev => audio.addEventListener(ev, held));
-  /* Am Ende bleibt das letzte Bild (Türchen 24) stehen */
-  audio.addEventListener('ended', () => { show.classList.add('held'); slides.forEach((s, i) => s.classList.toggle('on', i === slides.length - 1)); caps.forEach((c, i) => c.classList.toggle('on', i === slides.length - 1)); cur = slides.length - 1; });
+  audio.addEventListener('ended', () => { show.classList.add('held'); if(hasLetter) finale(); });
+  audio.addEventListener('error', finale);
+  /* Wer den Brief schon kennt, kann per Tippen auf die Bilder direkt zu ihm springen */
+  if(hasLetter && store.get(seenKey, false)) show.addEventListener('click', finale);
   held(); go();
 }
 
