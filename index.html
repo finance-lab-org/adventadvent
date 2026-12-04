@@ -124,6 +124,7 @@ h1 em{font-style:italic;color:var(--berry)}
 .door .tag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:var(--berry);color:#fff;font-size:10px;font-weight:700;letter-spacing:.12em;
   text-transform:uppercase;padding:3px 8px;border-radius:999px;z-index:4;white-space:nowrap;box-shadow:0 3px 8px -3px rgba(150,60,50,.6)}
 .door.open .tag{display:none}
+.grid.shuffling{pointer-events:none}
 .door:focus-visible{outline:none}
 .door:focus-visible .front,.door:focus-visible .behind{outline:2px solid var(--berry);outline-offset:3px}
 
@@ -269,6 +270,7 @@ h1 em{font-style:italic;color:var(--berry)}
 .song-note{white-space:pre-line;font-family:"Caveat",cursive;font-size:22px;line-height:1.2;margin:16px 2px 14px}
 .song-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .song-note + .song-actions{margin-top:0}
+.ext.song .player{margin-top:16px}
 a.btn{text-decoration:none}
 .cover .sleeve img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:10px;z-index:1}
 .cover .vinyl{animation:spin 6s linear infinite}
@@ -463,7 +465,7 @@ const TYPES = {
 /* Inhalte kommen verschlüsselt aus data/ und werden erst nach dem Entsperren geladen. */
 let DAYS = {};
 
-/* Rasterreihenfolge (gemischt) + Größen */
+/* Alte feste Anordnung: nur noch Startbild beim allerersten Mischen */
 const ORDER = [13,2,20,8, 6,15,1, 24,10,17, 4,21,9, 12,19,3,23, 7,16,11,5, 18,22,14];
 const SIZE = {1:'wide', 6:'wide', 11:'wide', 15:'wide', 18:'wide', 24:'big'};
 const COLORS = ['rose','sage','sky','butter','lilac','peach'];
@@ -490,12 +492,103 @@ const grid = $('#grid'), sheet = $('#sheet'), overlay = $('#overlay');
 const icon = (id, cls='i') => `<svg class="${cls}"><use href="#${id}"/></svg>`;
 
 /* ================= Raster ================= */
+/* Bei jedem Öffnen werden Reihenfolge und Größen neu ausgelost.
+   Raster: 4 Spalten; je Variante [Reihen, große Kacheln, breite Kacheln], der Rest ist klein. */
+const MIXES = [[8,1,5],[8,2,2],[9,1,9],[9,2,6]];
+const rnd = n => Math.floor(Math.random() * n);
+const shuffled = a => { a = [...a]; for(let i = a.length - 1; i > 0; i--){ const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function randomLayout(){
+  for(let t = 0; t < 500; t++){
+    const [R, B, W] = MIXES[rnd(MIXES.length)];
+    const left = {big:B, wide:W, small:24 - B - W};
+    const used = Array.from({length:R}, () => Array(4).fill(false));
+    const pieces = [];
+    let ok = true;
+    for(let r = 0; r < R && ok; r++) for(let c = 0; c < 4 && ok; c++){
+      if(used[r][c]) continue;
+      const opts = [];
+      if(left.big && r + 1 < R && c + 1 < 4 && !used[r][c+1]) opts.push('big');
+      if(left.wide && c + 1 < 4 && !used[r][c+1]) opts.push('wide', 'wide');
+      if(left.small) opts.push('small', 'small', 'small');
+      if(!opts.length){ ok = false; break; }
+      const size = opts[rnd(opts.length)];
+      const w = size === 'small' ? 1 : 2, h = size === 'big' ? 2 : 1;
+      left[size]--;
+      for(let y = 0; y < h; y++) for(let x = 0; x < w; x++) used[r+y][c+x] = true;
+      pieces.push({size, row:r + 1, col:c + 1, w, h});
+    }
+    if(ok && pieces.length === 24){
+      const nums = shuffled(Array.from({length:24}, (_, i) => i + 1));
+      return pieces.map((p, i) => ({...p, n:nums[i]}));
+    }
+  }
+  return null;
+}
+
+function placeDoors(L){
+  L.forEach(p => {
+    const b = grid.querySelector(`.door[data-n="${p.n}"]`);
+    b.classList.remove('wide', 'big');
+    if(p.size !== 'small') b.classList.add(p.size);
+    b.style.gridArea = `${p.row} / ${p.col} / span ${p.h} / span ${p.w}`;
+  });
+}
+
+/* FLIP: alte Position merken, neu setzen, dann von alt nach neu animieren (mit kleinem Dreh) */
+function flipTo(L, dur){
+  const doors = [...grid.children];
+  const first = new Map(doors.map(b => [b, b.getBoundingClientRect()]));
+  placeDoors(L);
+  return Promise.all(doors.map(b => {
+    const f = first.get(b), l = b.getBoundingClientRect();
+    const dx = (f.left + f.width/2) - (l.left + l.width/2), dy = (f.top + f.height/2) - (l.top + l.height/2);
+    const sx = f.width / l.width, sy = f.height / l.height;
+    const rot = (Math.random() * 2 - 1) * 14;
+    return b.animate([
+      {transform:`translate(${dx}px,${dy}px) scale(${sx},${sy})`},
+      {transform:`translate(${dx*.4}px,${dy*.4}px) scale(${(sx+1)/2*.88},${(sy+1)/2*.88}) rotate(${rot}deg)`, offset:.45},
+      {transform:'none'}
+    ], {duration:dur, delay:Math.random() * dur * .18, easing:'cubic-bezier(.45,.05,.2,1)', fill:'backwards'}).finished.catch(() => {});
+  }));
+}
+
+let shuffleRun = 0;
+async function shuffleGrid(){
+  const run = ++shuffleRun;
+  const final = randomLayout();
+  if(!final) return;
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  grid.classList.add('shuffling');
+  if(!still){
+    await new Promise(r => setTimeout(r, 450));
+    for(const dur of [560, 560]){
+      const mid = randomLayout();
+      if(run !== shuffleRun) return;
+      if(mid) await flipTo(mid, dur);
+    }
+    if(run !== shuffleRun) return;
+    await flipTo(final, 950);
+  } else placeDoors(final);
+  if(run !== shuffleRun) return;
+  /* Lesereihenfolge (für VoiceOver) an die neue Anordnung anpassen */
+  [...final].sort((a, b) => a.row - b.row || a.col - b.col)
+    .forEach(p => grid.appendChild(grid.querySelector(`.door[data-n="${p.n}"]`)));
+  store.set(PFX + 'layout', final);
+  grid.classList.remove('shuffling');
+}
+
 function buildGrid(){
+  shuffleRun++;
   grid.innerHTML = '';
-  ORDER.forEach((n, idx) => {
+  /* Startbild: die Anordnung vom letzten Mal (oder die alte feste) */
+  const last = store.get(PFX + 'layout', null);
+  const valid = Array.isArray(last) && last.length === 24 && new Set(last.map(p => p.n)).size === 24;
+  const start = valid ? last.map(p => p.n) : ORDER;
+  start.forEach((n, idx) => {
     const d = DAYS[n];
     const b = document.createElement('button');
-    b.className = `door c-${COLORS[(idx*5 + n) % COLORS.length]}` + (SIZE[n] ? ' ' + SIZE[n] : '');
+    b.className = `door c-${COLORS[(idx*5 + n) % COLORS.length]}` + (!valid && SIZE[n] ? ' ' + SIZE[n] : '');
     b.dataset.n = n;
     b.innerHTML = `
       <div class="behind">
@@ -514,7 +607,9 @@ function buildGrid(){
     b.addEventListener('click', () => onDoor(b, n));
     grid.appendChild(b);
   });
+  if(valid) placeDoors(last);
   refresh();
+  shuffleGrid();
 }
 
 function refresh(){
@@ -523,13 +618,7 @@ function refresh(){
     const locked = n > simDay;
     b.classList.toggle('locked', locked);
     b.classList.toggle('open', !locked && opened.has(n));
-    b.classList.toggle('today', n === todayN);
     b.querySelector('.lock').style.display = locked ? '' : 'none';
-    b.querySelector('.tag')?.remove();
-    if(n === todayN && !opened.has(n)){
-      const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'heute';
-      b.appendChild(t);
-    }
     b.setAttribute('aria-label', `Türchen ${n}` + (locked ? ', noch verschlossen' : opened.has(n) ? ', geöffnet' : ', bereit zum Öffnen'));
   });
   const left = 24 - simDay;
@@ -552,6 +641,7 @@ function onDoor(b, n){
     b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
     return;
   }
+  startSong(n);
   if(opened.has(n)){ openSheet(n); return; }
   opened.add(n); store.set(PFX + 'opened', [...opened]);
   b.querySelector('.tag')?.remove();
@@ -580,6 +670,7 @@ function photosHTML(d, n, mystery){
 }
 
 function openSheet(n){
+  cleanup.forEach(f => f()); cleanup = [];
   const d = DAYS[n];
   const exts = d ? [d.ext, ...(d.ext2 ? [d.ext2] : [])] : [];
   const mystery = '';
@@ -653,6 +744,7 @@ function renderExt(e, d, n){
           <div class="cover"><div class="vinyl"></div><div class="sleeve">${e.cover ? `<img src="${e.cover}" alt="" onerror="this.remove()">` : ''}${icon('i-song')}</div></div>
           <div class="song-meta"><div class="t">${show(e.title)}</div><div class="a">${esc(e.artist)}</div></div>
         </div>
+        ${e.src ? playerHTML(e, n) : ''}
         ${e.note ? `<div class="song-note">${esc(e.note)}</div>` : ''}
         ${e.link ? `<div class="song-actions"><a class="btn" href="${e.link}" target="_blank" rel="noopener">${icon('i-song')}Auf Spotify anhören</a></div>` : ''}
       </div>`;
@@ -688,6 +780,49 @@ function renderExt(e, d, n){
   return '';
 }
 
+/* Lied-Türchen: Musik startet schon beim Antippen des Türchens */
+let songNow = null;
+function startSong(n){
+  if(songNow){ songNow.audio.pause(); songNow = null; }
+  const d = DAYS[n];
+  const e = d && [d.ext, d.ext2].find(x => x && x.type === 'song' && x.src);
+  if(!e) return;
+  const audio = new Audio(asset(e.src));
+  audio.play().catch(() => {});
+  songNow = {n, audio};
+}
+
+function wireSong(e, n, root){
+  if(!e.src) return;
+  const audio = songNow && songNow.n === n ? songNow.audio : new Audio(asset(e.src));
+  songNow = null;
+  audio.preload = 'auto';
+  const btn = root.querySelector('.play'), bars = [...root.querySelectorAll('.wave i')], time = root.querySelector('.time');
+  const total = () => isFinite(audio.duration) ? audio.duration : e.dur;
+  const showLeft = () => { time.textContent = fmt(Math.max(0, total() - audio.currentTime)); };
+  const paint = () => { const pr = audio.currentTime / (total() || 1); bars.forEach((b, i) => b.classList.toggle('on', i / bars.length < pr)); };
+  const state = () => {
+    const on = !audio.paused && !audio.ended;
+    btn.innerHTML = `<svg viewBox="0 0 24 24"><use href="#${on ? 'i-pause' : 'i-play'}"/></svg>`;
+    btn.setAttribute('aria-label', on ? 'Pause' : 'Abspielen');
+    root.classList.toggle('playing', on);
+  };
+  ['play', 'playing', 'pause'].forEach(ev => audio.addEventListener(ev, state));
+  audio.addEventListener('loadedmetadata', showLeft);
+  audio.addEventListener('timeupdate', () => { paint(); showLeft(); });
+  audio.addEventListener('ended', () => { audio.currentTime = 0; state(); paint(); showLeft(); });
+  btn.onclick = () => {
+    if(audio.paused) audio.play().catch(() => toast('Das Lied konnte nicht abgespielt werden'));
+    else audio.pause();
+  };
+  root.querySelector('.wave').onclick = ev => {
+    const r = ev.currentTarget.getBoundingClientRect();
+    if(isFinite(audio.duration)){ audio.currentTime = (ev.clientX - r.left) / r.width * audio.duration; paint(); showLeft(); }
+  };
+  state(); paint(); showLeft();
+  cleanup.push(() => audio.pause());
+}
+
 function wireExt(e, d, n, root){
   if(e.type === 'riddle'){
     const key = PFX + 'quiz-' + n;
@@ -708,6 +843,7 @@ function wireExt(e, d, n, root){
     if(e.src) wireVoice(e, root);
   }
   if(e.type === 'voice') wireVoice(e, root);
+  if(e.type === 'song') wireSong(e, n, root);
   wireOther(e, d, n, root);
 }
 
@@ -1222,15 +1358,22 @@ $('#gateForm').onsubmit = async ev => {
 };
 
 /* Bleibt die App über Nacht offen: beim Zurückkehren neues Datum holen */
+/* Kommt sie nach mehr als einer Minute zurück, wird neu gemischt */
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', async () => {
-  if(document.hidden || ADMIN || !document.body.classList.contains('ready')) return;
+  if(document.hidden){ hiddenAt = Date.now(); return; }
+  if(!document.body.classList.contains('ready')) return;
+  const away = Date.now() - hiddenAt > 60000;
   try{
-    await loadMeta();
-    const before = simDay, beforeToday = todayN;
-    const next = unlockedDay();
-    if(next > before){ await loadDays(next); simDay = next; buildGrid(); }
-    else if(todayN !== beforeToday) refresh();
+    if(!ADMIN){
+      await loadMeta();
+      const before = simDay, beforeToday = todayN;
+      const next = unlockedDay();
+      if(next > before){ await loadDays(next); simDay = next; buildGrid(); return; }
+      if(todayN !== beforeToday) refresh();
+    }
   }catch(e){}
+  if(away && !sheet.classList.contains('show') && !$('#lightbox').classList.contains('show')) shuffleGrid();
 });
 
 /* Marcs Vorschau: Tag frei wählen, alles zurücksetzen, abmelden */
