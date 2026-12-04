@@ -159,6 +159,22 @@ h1 em{font-style:italic;color:var(--berry)}
 .polaroid img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}
 .polaroid.portrait img{aspect-ratio:4/5}
 .polaroid figcaption{font-family:"Caveat",cursive;font-size:25px;text-align:center;padding:6px 0 2px;line-height:1.1}
+.polaroid.slideshow .slides{position:relative;aspect-ratio:1;overflow:hidden;background:#2b2626}
+.slideshow .slide{position:absolute;inset:0;opacity:0;transition:opacity 2.4s ease}
+.slideshow .slide.on{opacity:1}
+.slideshow .slide img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;background:none}
+.slideshow .slide .bg{object-fit:cover;filter:blur(18px) brightness(.8);transform:scale(1.15)}
+.slideshow .slide .fg{object-fit:contain}
+.slideshow .slide.on .fg{animation:kb var(--per,9s) linear forwards}
+.slideshow.held .slide.on .fg{animation-play-state:paused}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.07)}}
+.slideshow figcaption{position:relative;height:36px}
+.slideshow figcaption span{position:absolute;inset:6px 0 0;opacity:0;transition:opacity 1.6s ease}
+.slideshow figcaption span.on{opacity:1}
+.ext.music{background:var(--lilac);padding-top:16px}
+.music-line{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-soft);margin:0 4px 10px}
+.music-line b{font-family:"Fraunces",serif;font-weight:400;font-size:17px;color:var(--ink)}
+.music-line svg.i{width:16px;height:16px}
 .duo{display:flex;justify-content:center;align-items:flex-start;margin:24px 0 34px;padding:0 2px}
 .duo .polaroid{width:51%;margin:0;padding:8px 8px 4px}
 .duo .polaroid::before{width:70px;height:20px;top:-9px}
@@ -662,6 +678,26 @@ function introFor(e){
 }
 const dateLabel = n => new Date(2026, 11, n).toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'long'});
 
+/* Türchen 24: alle Fotos des Kalenders laufen zur Musik noch einmal durch */
+function slideshowList(){
+  const list = [];
+  for(let k = 1; k <= 24; k++){ const d = DAYS[k]; if(d) d.imgs.forEach((id, i) => list.push({src:asset(id), cap:d.caps[i] || ''})); }
+  return list;
+}
+function slideshowHTML(n){
+  const list = slideshowList();
+  return `<figure class="polaroid slideshow held" style="--tape:${TAPES[n % TAPES.length]}">
+    <div class="slides">${list.map((s, i) => `<div class="slide${i ? '' : ' on'}"><img class="bg" src="${s.src}" alt=""><img class="fg" src="${s.src}" alt=""></div>`).join('')}</div>
+    <figcaption>${list.map((s, i) => `<span class="${i ? '' : 'on'}">${esc(s.cap)}</span>`).join('')}</figcaption>
+  </figure>`;
+}
+function musicHTML(m, n){
+  return `<div class="ext music">
+    <div class="music-line">${icon('i-song')}<b>${esc(m.title)}</b> · ${esc(m.artist)}</div>
+    ${playerHTML(m, n)}
+  </div>`;
+}
+
 function photosHTML(d, n, mystery){
   const fig = (src, cap, i) => `<figure class="polaroid ${d.portrait ? 'portrait' : ''} ${mystery ? 'mystery' : ''}" style="--tape:${TAPES[(n + i) % TAPES.length]}">
       <img src="${asset(src)}" alt=""><figcaption>${mystery ? mystery : show(cap)}</figcaption></figure>`;
@@ -684,7 +720,8 @@ function openSheet(n){
       <button class="close" aria-label="Schließen">${icon('i-x')}</button>
     </div>
     ${d ? `
-      ${photosHTML(d, n, mystery)}
+      ${d.slideshow ? slideshowHTML(n) : photosHTML(d, n, mystery)}
+      ${d.music && d.music.src ? musicHTML(d.music, n) : ''}
       ${exts.map((e, i) => `<div class="divider"><span>${icon(TYPES[e.type].icon)}${introFor(e)}</span></div>${renderExt(e, d, n)}`).join('')}
     ` : `
       <div class="ext tbd" style="margin-top:18px">
@@ -692,7 +729,13 @@ function openSheet(n){
       </div>`}
   `;
   sheet.querySelector('.close').onclick = closeSheet;
-  sheet.querySelectorAll('.ext').forEach((root, i) => { if(exts[i]) wireExt(exts[i], d, n, root); });
+  sheet.querySelectorAll('.ext:not(.music)').forEach((root, i) => { if(exts[i]) wireExt(exts[i], d, n, root); });
+  const mRoot = sheet.querySelector('.ext.music');
+  if(mRoot){
+    const audio = wireSong(d.music, n, mRoot);
+    const show = sheet.querySelector('.slideshow');
+    if(audio && show) wireSlideshow(audio, d.music, show);
+  }
   overlay.classList.add('show');
   sheet.classList.add('show');
   sheet.scrollTop = 0;
@@ -746,7 +789,6 @@ function renderExt(e, d, n){
         </div>
         ${e.src ? playerHTML(e, n) : ''}
         ${e.note ? `<div class="song-note">${esc(e.note)}</div>` : ''}
-        ${e.link ? `<div class="song-actions"><a class="btn" href="${e.link}" target="_blank" rel="noopener">${icon('i-song')}Auf Spotify anhören</a></div>` : ''}
       </div>`;
     case 'voice':
       return `<div class="ext voice">
@@ -782,10 +824,17 @@ function renderExt(e, d, n){
 
 /* Lied-Türchen: Musik startet schon beim Antippen des Türchens */
 let songNow = null;
+/* Läuft eine Sprachnachricht, pausiert die Musik und spielt danach weiter */
+let musicNow = null, musicHeld = false;
+function holdMusic(on){
+  if(!musicNow) return;
+  if(on && !musicNow.paused){ musicNow.pause(); musicHeld = true; }
+  else if(!on && musicHeld){ musicHeld = false; musicNow.play().catch(() => {}); }
+}
 function startSong(n){
   if(songNow){ songNow.audio.pause(); songNow = null; }
   const d = DAYS[n];
-  const e = d && [d.ext, d.ext2].find(x => x && x.type === 'song' && x.src);
+  const e = d && ((d.music && d.music.src) ? d.music : [d.ext, d.ext2].find(x => x && x.type === 'song' && x.src));
   if(!e) return;
   const audio = new Audio(asset(e.src));
   audio.play().catch(() => {});
@@ -810,7 +859,7 @@ function wireSong(e, n, root){
   ['play', 'playing', 'pause'].forEach(ev => audio.addEventListener(ev, state));
   audio.addEventListener('loadedmetadata', showLeft);
   audio.addEventListener('timeupdate', () => { paint(); showLeft(); });
-  audio.addEventListener('ended', () => { audio.currentTime = 0; state(); paint(); showLeft(); });
+  audio.addEventListener('ended', () => { if(!root.classList.contains('music')) audio.currentTime = 0; state(); paint(); showLeft(); });
   btn.onclick = () => {
     if(audio.paused) audio.play().catch(() => toast('Das Lied konnte nicht abgespielt werden'));
     else audio.pause();
@@ -820,7 +869,32 @@ function wireSong(e, n, root){
     if(isFinite(audio.duration)){ audio.currentTime = (ev.clientX - r.left) / r.width * audio.duration; paint(); showLeft(); }
   };
   state(); paint(); showLeft();
-  cleanup.push(() => audio.pause());
+  musicNow = audio; musicHeld = false;
+  cleanup.push(() => { audio.pause(); if(musicNow === audio){ musicNow = null; musicHeld = false; } });
+  return audio;
+}
+
+/* Diashow läuft mit der Musik: Bild = Stelle im Lied, Pause hält auch die Bilder an */
+function wireSlideshow(audio, m, show){
+  const slides = [...show.querySelectorAll('.slide')], caps = [...show.querySelectorAll('figcaption span')];
+  let cur = 0;
+  const per = () => (isFinite(audio.duration) ? audio.duration : m.dur) / slides.length;
+  const go = () => {
+    const i = Math.min(slides.length - 1, Math.floor(audio.currentTime / per()));
+    show.style.setProperty('--per', per().toFixed(1) + 's');
+    if(i !== cur){
+      slides[cur].classList.remove('on'); caps[cur].classList.remove('on');
+      cur = i;
+      slides[cur].classList.add('on'); caps[cur].classList.add('on');
+    }
+  };
+  const held = () => show.classList.toggle('held', audio.paused);
+  audio.addEventListener('timeupdate', go);
+  audio.addEventListener('loadedmetadata', go);
+  ['play', 'playing', 'pause'].forEach(ev => audio.addEventListener(ev, held));
+  /* Am Ende bleibt das letzte Bild (Türchen 24) stehen */
+  audio.addEventListener('ended', () => { show.classList.add('held'); slides.forEach((s, i) => s.classList.toggle('on', i === slides.length - 1)); caps.forEach((c, i) => c.classList.toggle('on', i === slides.length - 1)); cur = slides.length - 1; });
+  held(); go();
 }
 
 function wireExt(e, d, n, root){
@@ -859,7 +933,9 @@ function wireVoice(e, root){
       const paint = () => { const pr = audio.currentTime / (total() || 1); bars.forEach((b, i) => b.classList.toggle('on', i / bars.length < pr)); };
       audio.addEventListener('loadedmetadata', showLeft);
       audio.addEventListener('timeupdate', () => { paint(); showLeft(); });
-      audio.addEventListener('ended', () => { setIcon(false); audio.currentTime = 0; paint(); showLeft(); });
+      audio.addEventListener('ended', () => { setIcon(false); audio.currentTime = 0; paint(); showLeft(); holdMusic(false); });
+      audio.addEventListener('play', () => holdMusic(true));
+      audio.addEventListener('pause', () => { if(!audio.ended) holdMusic(false); });
       btn.onclick = () => {
         if(audio.paused) audio.play().then(() => setIcon(true)).catch(() => toast('Die Aufnahme konnte nicht abgespielt werden'));
         else { audio.pause(); setIcon(false); }
