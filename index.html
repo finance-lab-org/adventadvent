@@ -95,7 +95,7 @@ h1 em{font-style:italic;color:var(--berry)}
 .door.open .badge{opacity:1;transform:none}
 
 .leaf{position:absolute;inset:0;border-radius:var(--r);transform-origin:left center;transform-style:preserve-3d;
-  transition:transform 1s cubic-bezier(.32,.72,.18,1);z-index:2}
+  transition:transform 1s cubic-bezier(.32,.72,.18,1),inset .6s ease;z-index:2}
 .face{position:absolute;inset:0;border-radius:inherit;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .front{background:var(--c);
   background-image:linear-gradient(160deg,rgba(255,255,255,.55),rgba(255,255,255,0) 55%);
@@ -125,6 +125,10 @@ h1 em{font-style:italic;color:var(--berry)}
   text-transform:uppercase;padding:3px 8px;border-radius:999px;z-index:4;white-space:nowrap;box-shadow:0 3px 8px -3px rgba(150,60,50,.6)}
 .door.open .tag{display:none}
 .grid.shuffling{pointer-events:none}
+.behind{transition:inset .6s ease}
+/* Im Herz sind alle Kacheln quadratisch */
+.grid.heart .door .behind,.grid.heart .door .leaf{inset:calc(50% - var(--sq)/2)}
+.grid.notrans .door .behind,.grid.notrans .door .leaf{transition:none!important}
 .door:focus-visible{outline:none}
 .door:focus-visible .front,.door:focus-visible .behind{outline:2px solid var(--berry);outline-offset:3px}
 
@@ -558,21 +562,54 @@ function placeDoors(L){
   });
 }
 
-/* FLIP: alte Position merken, neu setzen, dann von alt nach neu animieren (mit kleinem Dreh) */
-function flipTo(L, dur){
+/* Beim Öffnen: Die Kacheln bilden erst ein Herz (Türchen 1 bis 24 rundherum),
+   es schlägt zweimal, explodiert und die Kacheln fliegen an ihren neuen Platz. */
+function heartPoints(count){
+  const samp = []; let len = 0, px = 0, py = 0;
+  for(let i = 0; i <= 2000; i++){
+    const t = i / 2000 * Math.PI * 2;
+    const x = 16 * Math.sin(t) ** 3, y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+    if(i) len += Math.hypot(x - px, y - py);
+    samp.push({x, y, len}); px = x; py = y;
+  }
+  const ys = samp.map(p => p.y), mid = (Math.min(...ys) + Math.max(...ys)) / 2, h = Math.max(...ys) - Math.min(...ys);
+  const pts = []; let j = 0;
+  for(let k = 0; k < count; k++){ const L = k * len / count; while(samp[j].len < L) j++; pts.push({x:samp[j].x, y:samp[j].y - mid}); }
+  return {pts, len, h};
+}
+function heartIntro(){
   const doors = [...grid.children];
-  const first = new Map(doors.map(b => [b, b.getBoundingClientRect()]));
-  placeDoors(L);
+  const g = grid.getBoundingClientRect();
+  const visTop = Math.max(g.top, 0), visBot = Math.min(g.bottom, innerHeight);
+  const cx = g.width / 2, cy = (visTop + visBot) / 2 - g.top;
+  const {pts, len, h} = heartPoints(doors.length);
+  const k = Math.min(g.width * .84 / 32, (visBot - visTop) * .8 / h);
+  const tile = len * k / doors.length * .9;
+  doors.forEach(b => b.style.setProperty('--sq', Math.min(b.offsetWidth, b.offsetHeight) + 'px'));
+  grid.classList.add('notrans', 'heart'); void grid.offsetWidth; grid.classList.remove('notrans');
+  /* Beim Explodieren wachsen die Quadrate in ihre echte Form */
+  setTimeout(() => grid.classList.remove('heart'), 250 + 3500 * .40);
   return Promise.all(doors.map(b => {
-    const f = first.get(b), l = b.getBoundingClientRect();
-    const dx = (f.left + f.width/2) - (l.left + l.width/2), dy = (f.top + f.height/2) - (l.top + l.height/2);
-    const sx = f.width / l.width, sy = f.height / l.height;
-    const rot = (Math.random() * 2 - 1) * 14;
+    const p = pts[(+b.dataset.n - 1) % pts.length];
+    const r = b.getBoundingClientRect();
+    const bx = r.left - g.left + r.width / 2, by = r.top - g.top + r.height / 2;
+    const s = tile / Math.min(r.width, r.height);
+    const at = (f, push = 0, sc = s, rot = 0) => {
+      const ol = Math.hypot(p.x, p.y) || 1;
+      const x = cx + p.x * k * f + p.x / ol * push - bx, y = cy + p.y * k * f + p.y / ol * push - by;
+      return `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(0)}deg)`;
+    };
+    const push = 70 + Math.random() * 70, rot = (Math.random() * 2 - 1) * 170;
     return b.animate([
-      {transform:`translate(${dx}px,${dy}px) scale(${sx},${sy})`},
-      {transform:`translate(${dx*.4}px,${dy*.4}px) scale(${(sx+1)/2*.88},${(sy+1)/2*.88}) rotate(${rot}deg)`, offset:.45},
-      {transform:'none'}
-    ], {duration:dur, delay:Math.random() * dur * .18, easing:'cubic-bezier(.45,.05,.2,1)', fill:'backwards'}).finished.catch(() => {});
+      {transform:at(1), offset:0},
+      {transform:at(1), offset:.13},
+      {transform:at(1.09, 0, s * 1.12), offset:.19},
+      {transform:at(1), offset:.25},
+      {transform:at(1.09, 0, s * 1.12), offset:.31},
+      {transform:at(1), offset:.40, easing:'cubic-bezier(.15,.75,.3,1)'},
+      {transform:at(1, push, s * 1.35, rot), offset:.55, easing:'cubic-bezier(.5,0,.15,1)'},
+      {transform:'none', offset:1}
+    ], {duration:3500, delay:250, fill:'backwards'}).finished.catch(() => {});
   }));
 }
 
@@ -583,16 +620,8 @@ async function shuffleGrid(){
   if(!final) return;
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   grid.classList.add('shuffling');
-  if(!still){
-    await new Promise(r => setTimeout(r, 450));
-    for(const dur of [560, 560]){
-      const mid = randomLayout();
-      if(run !== shuffleRun) return;
-      if(mid) await flipTo(mid, dur);
-    }
-    if(run !== shuffleRun) return;
-    await flipTo(final, 950);
-  } else placeDoors(final);
+  placeDoors(final);
+  if(!still) await heartIntro();
   if(run !== shuffleRun) return;
   /* Lesereihenfolge (für VoiceOver) an die neue Anordnung anpassen */
   [...final].sort((a, b) => a.row - b.row || a.col - b.col)
