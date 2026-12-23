@@ -321,6 +321,7 @@ a.btn{text-decoration:none}
 .ticket .what{font-family:"Fraunces",serif;font-size:23px;line-height:1.2;margin:6px 0 6px}
 .ticket .place{font-size:13.5px;font-weight:700;color:var(--ink);margin-bottom:3px}
 .ticket .cond{font-size:13.5px;color:var(--ink-soft)}
+.ticket .pic{display:block;width:100%;max-width:240px;margin:12px 0 14px;border-radius:6px;transform:rotate(-2deg);box-shadow:0 8px 18px -8px rgba(90,55,45,.55)}
 .voucher-actions{display:flex;justify-content:center;margin-top:16px}
 
 /* ---------- Lightbox (PNG) ---------- */
@@ -859,6 +860,7 @@ function renderExt(e, d, n){
           <div class="main">
             <div class="k">${e.kind}</div>
             <div class="what">${show(e.what)}</div>
+            ${e.pic ? `<img class="pic" src="${e.pic}" alt="">` : ''}
             ${e.place ? `<div class="place">${esc(e.place).replace(/\n/g, '<br>')}</div>` : ''}
             <div class="cond">${show(e.cond)}</div>
           </div>
@@ -1242,6 +1244,8 @@ async function drawVoucher(d, n, e = d.ext, way = 0){
   const imgs = [];
   for(const s of d.imgs) imgs.push(await loadPhoto(s, way));   // nacheinander, schont den iPhone-Speicher
 
+  const pic = e.pic ? await loadImg(e.pic) : null;   // optionales Produktbild im Ticket
+
   const W = 1080, X = 80, TW = W - 160, STUB = 210, PADX = 60;
   const mctx = document.createElement('canvas').getContext('2d');
 
@@ -1259,7 +1263,8 @@ async function drawVoucher(d, n, e = d.ext, way = 0){
   const condLines = wrapLines(mctx, e.cond || '', TW - STUB - PADX * 2);
   mctx.font = '700 28px Nunito';
   const placeLines = e.place ? e.place.split('\n').flatMap(part => wrapLines(mctx, part, TW - STUB - PADX * 2)) : [];
-  const contentH = 70 + 34 + titleLines.length * 72 + 18 + placeLines.length * 40 + (placeLines.length ? 6 : 0) + condLines.length * 40 + 56;
+  const PW = 480, PH = pic ? Math.round(PW * pic.height / pic.width) : 0, picH = pic ? PH + 64 : 0;
+  const contentH = 70 + 34 + titleLines.length * 72 + 18 + picH + placeLines.length * 40 + (placeLines.length ? 6 : 0) + condLines.length * 40 + 56;
   const TH = Math.max(380, contentH);
   const H = ticketY + TH + 190;
 
@@ -1341,6 +1346,16 @@ async function drawVoucher(d, n, e = d.ext, way = 0){
   ty = ticketY + 82 + 78;
   titleLines.forEach(l => { ctx.fillText(l, X + PADX, ty); ty += 72; });
   ty += 4;
+  if(pic){
+    ctx.save();
+    ctx.translate(X + PADX + PW / 2, ty - 34 + PH / 2); ctx.rotate(-0.035);
+    ctx.shadowColor = 'rgba(90,55,45,.35)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10;
+    ctx.fillStyle = '#fff'; rr(ctx, -PW / 2, -PH / 2, PW, PH, 12); ctx.fill();
+    ctx.shadowColor = 'transparent'; ctx.clip();
+    ctx.drawImage(pic, -PW / 2, -PH / 2, PW, PH);
+    ctx.restore();
+    ty += picH;
+  }
   if(placeLines.length){
     ctx.font = '700 28px Nunito'; ctx.fillStyle = '#4A3F3C';
     placeLines.forEach(l => { ctx.fillText(l, X + PADX, ty); ty += 40; }); ty += 6;
