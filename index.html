@@ -338,11 +338,84 @@ a.btn{text-decoration:none}
 /* ---------- Toast ---------- */
 .toast{position:fixed;left:50%;top:18px;z-index:95;transform:translate(-50%,-140%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:999px;font-size:14px;
   box-shadow:0 10px 24px -10px rgba(0,0,0,.5);transition:transform .4s cubic-bezier(.3,1.4,.5,1);white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+.toast:not(.show){visibility:hidden;transition:transform .4s cubic-bezier(.3,1.4,.5,1),visibility 0s .4s}
 .toast.show{transform:translate(-50%,0)}
 .toast.story{white-space:normal;border-radius:20px;width:min(340px,calc(100vw - 32px));padding:14px 18px;text-align:center;font-family:"Fraunces",serif;font-style:italic;font-size:16px;line-height:1.4;overflow:visible}
 .toast.story .m{display:block;font-style:normal;font-size:26px;margin-bottom:4px}
 
 .todo{color:var(--berry);opacity:.75;font-style:italic}
+
+/* ---------- Geburtstag: Torte und goldenes Türchen 25 ---------- */
+.gold{position:relative;z-index:6;margin-bottom:10px;height:calc((min(100vw - 32px, 528px) - 30px) / 4)}
+.gold[hidden]{display:none}
+.gold.secret{visibility:hidden}
+.gold .door{display:block;width:100%;height:100%;perspective:2600px;--c:#EBCB7A;--d:#A97B22}
+.gold .front{overflow:hidden;background:linear-gradient(115deg,#E6C268,#FBEFC4 28%,#E1B957 52%,#FFF4D2 74%,#DDB04C);
+  box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 10px 22px -10px rgba(150,105,20,.7)}
+.gold .front::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-30%;width:22%;transform:skewX(-18deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);animation:shine 3.6s ease-in-out infinite}
+@keyframes shine{0%,35%{left:-30%}75%,100%{left:115%}}
+.gold .front .num{font-size:clamp(34px,10vw,44px)}
+.gold .front .motif{width:24px;height:24px;left:16px;bottom:13px}
+/* Rückseite erst beim Öffnen zeigen, damit nie die Streifen statt der 25 zu sehen sind */
+.gold .back{visibility:hidden}
+.gold .door.open .back{visibility:visible;transition:visibility 0s .45s}
+.gold .door.open .front{visibility:hidden;transition:visibility 0s .45s}
+.gold .behind{align-items:center;justify-content:center;background:linear-gradient(115deg,#F6E3AE,#FFF8E2 50%,#EFD593);color:#A97B22}
+.gold .behind svg.i{width:46px;height:46px;stroke-width:1.3}
+.gold .door:not(.open) .front{animation:goldglow 2.4s ease-in-out infinite}
+@keyframes goldglow{0%,100%{box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 0 0 0 rgba(222,178,79,0),0 10px 22px -10px rgba(150,105,20,.7)}
+  50%{box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 0 0 6px rgba(222,178,79,.35),0 10px 22px -10px rgba(150,105,20,.7)}}
+
+.night{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity 1.6s ease;
+  background:radial-gradient(90% 55% at 50% 42%,#5A4668 0%,#33294A 55%,#221C36 100%)}
+body.party-night .night{opacity:1}
+header{transition:opacity .7s ease}
+body.party-stage header{opacity:0}
+/* In der Torte nur die Fotos: ohne Symbole und ohne die Kanten der offenen Türen */
+.grid .door .leaf{transition:transform 1s cubic-bezier(.32,.72,.18,1),inset .6s ease,opacity .4s ease}
+body.party-stage .grid .door .badge{opacity:0;transition-delay:0s}
+body.party-stage .grid .door.open .leaf{opacity:0}
+.party{position:fixed;inset:0;z-index:20;display:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body.is-party .party{display:block}
+.party svg.cake{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .7s ease;overflow:visible}
+.party.on svg.cake{opacity:1}
+.cake .icing{filter:drop-shadow(0 2px 2px rgba(90,50,40,.28))}
+.cake .fire{opacity:0;transform:scale(.1);transform-box:fill-box;transform-origin:50% 100%;transition:opacity .28s ease,transform .45s cubic-bezier(.3,1.6,.5,1)}
+.cake .lit .fire{opacity:1;transform:none}
+.cake .lean{transform-box:fill-box;transform-origin:50% 100%;transform:skewX(calc(var(--wind,0) * -34deg)) scaleY(calc(1 - var(--wind,0) * .38))}
+.cake .flick{transform-box:fill-box;transform-origin:50% 100%;animation:flick .9s ease-in-out infinite alternate}
+@keyframes flick{0%{transform:scale(1,1) skewX(-3deg)}30%{transform:scale(.93,1.07) skewX(2deg)}65%{transform:scale(1.05,.95) skewX(-1deg)}100%{transform:scale(.96,1.05) skewX(3deg)}}
+.cake .glow{opacity:0;transition:opacity .5s ease}
+.cake .lit .glow{opacity:1}
+.cake .smoke{opacity:0}
+.cake .out .smoke{animation:smoke 1.7s ease-out both}
+@keyframes smoke{0%{opacity:0;transform:translateY(0)}20%{opacity:.75}100%{opacity:0;transform:translateY(-34px)}}
+.party-ui{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));width:min(360px,calc(100% - 32px));transform:translate(-50%,16px);
+  opacity:0;pointer-events:none;transition:opacity .5s ease,transform .5s ease;text-align:center;color:#FFF6E6}
+body.admin .party-ui{bottom:72px}
+.party.ready .party-ui{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.party-ui .t{font-family:"Fraunces",serif;font-size:25px;line-height:1.2;margin:0 0 6px}
+.party-ui .s{font-size:15.5px;line-height:1.45;margin:0;opacity:.92}
+.party-ui .btn{margin-top:14px;padding:15px 24px;font-size:17px;background:#FFF6E6;color:var(--ink);box-shadow:0 0 0 6px rgba(255,246,230,.16)}
+.party-ui .btn svg.i{width:21px;height:21px;color:var(--berry)}
+.party-ui.listening .t{animation:breathe 1.5s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.05)}}
+.confetti{position:fixed;inset:0;width:100%;height:100%;z-index:92;pointer-events:none}
+
+.wish{position:relative;background:#FFFDF6;margin:26px auto 10px;padding:26px 22px 30px;border-radius:6px;transform:rotate(-1deg);cursor:pointer;
+  box-shadow:0 14px 30px -14px rgba(90,55,45,.45),0 1px 3px rgba(0,0,0,.08)}
+.wish::before{content:"";position:absolute;top:-12px;left:50%;width:96px;height:26px;transform:translateX(-50%) rotate(2deg);
+  background:rgba(246,231,188,.95);background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 4px,transparent 4px 9px)}
+.wish .deco{display:block;width:92px;height:92px;margin:4px auto 10px;overflow:visible}
+.wish p{font-family:"Caveat",cursive;font-weight:600;font-size:clamp(31px,8.8vw,38px);line-height:1.16;text-align:center;margin:0 0 20px;color:var(--ink);text-wrap:balance}
+.wish p:last-of-type{margin-bottom:0}
+.wish .c{opacity:0;transition:opacity .4s ease}
+.wish .c.w{opacity:1}
+.wish .pen{position:absolute;left:0;top:0;width:52px;height:52px;pointer-events:none;opacity:0;transition:opacity .5s ease;filter:drop-shadow(3px 5px 3px rgba(60,40,30,.28))}
+.wish.inking .pen{opacity:1}
+.again{text-align:center;margin:22px 0 4px}
+.again .btn{background:var(--butter)}
 
 /* ---------- Marcs Vorschau-Leiste ---------- */
 .adminbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:4px;
@@ -378,7 +451,7 @@ body.ready .app{visibility:visible}
 @media (prefers-reduced-motion:reduce){
   .flake{display:none}
   .leaf,.sheet,.behind img{transition-duration:.01s!important}
-  .door.today .front{animation:none}
+  .door.today .front,.gold .door:not(.open) .front,.gold .front::after,.cake .flick,.party-ui.listening .t{animation:none}
 }
 </style>
 </head>
@@ -394,6 +467,7 @@ body.ready .app{visibility:visible}
     <symbol id="m-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></symbol>
     <symbol id="m-gift" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="1"/><rect x="3" y="7" width="18" height="3" rx="1"/><path d="M12 7v13M12 7c-2-4-6.5-3-5 0M12 7c2-4 6.5-3 5 0"/></symbol>
     <symbol id="m-candle" viewBox="0 0 24 24"><rect x="9" y="10" width="6" height="10" rx="1"/><path d="M12 10V8.5M12 3c1.6 2 1.6 3.6 0 4.6-1.6-1-1.6-2.6 0-4.6z"/></symbol>
+    <symbol id="m-cake" viewBox="0 0 24 24"><path d="M3.5 20h17M5.5 20v-6A1.5 1.5 0 0 1 7 12.5h10a1.5 1.5 0 0 1 1.5 1.5v6M5.5 16c1.5 1.3 2.8 1.3 4.3 0 1.5 1.3 2.9 1.3 4.4 0 1.5 1.3 2.8 1.3 4.3 0M12 12.5V9.3M12 3.8c1.5 1.7 1.5 3 0 3.9-1.5-.9-1.5-2.2 0-3.9z"/></symbol>
     <symbol id="i-voice" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
     <symbol id="i-riddle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 17h.01"/></symbol>
     <symbol id="i-letter" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></symbol>
@@ -415,6 +489,7 @@ body.ready .app{visibility:visible}
   </defs>
 </svg>
 
+<div class="night" aria-hidden="true"></div>
 <div class="snow" id="snow" aria-hidden="true"></div>
 
 <main class="app">
@@ -437,9 +512,21 @@ body.ready .app{visibility:visible}
     <div class="today-pill"><span class="dot"></span><span id="todayText"></span></div>
   </header>
 
+  <section class="gold" id="gold" hidden>
+    <button class="door" aria-label="Türchen 25">
+      <div class="behind"><svg class="i"><use href="#m-cake"/></svg></div>
+      <div class="leaf">
+        <div class="face front"><span class="num">25</span><svg class="i motif"><use href="#m-cake"/></svg><span class="knob"></span></div>
+        <div class="face back"></div>
+      </div>
+    </button>
+  </section>
+
   <section class="grid" id="grid" aria-label="Kalendertürchen"></section>
 
 </main>
+
+<div class="party" id="party"></div>
 
 <div class="overlay" id="overlay"></div>
 <article class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></article>
@@ -578,7 +665,8 @@ function heartPoints(count){
   for(let k = 0; k < count; k++){ const L = k * len / count; while(samp[j].len < L) j++; pts.push({x:samp[j].x, y:samp[j].y - mid}); }
   return {pts, len, h};
 }
-function heartIntro(){
+/* Stellt die Kacheln als Herz auf; daraus werden der normale Start und die Geburtstagstorte */
+function heartSetup(){
   const doors = [...grid.children];
   const g = grid.getBoundingClientRect();
   const visTop = Math.max(g.top, 0), visBot = Math.min(g.bottom, innerHeight);
@@ -588,9 +676,7 @@ function heartIntro(){
   const tile = len * k / doors.length * .9;
   doors.forEach(b => b.style.setProperty('--sq', Math.min(b.offsetWidth, b.offsetHeight) + 'px'));
   grid.classList.add('notrans', 'heart'); void grid.offsetWidth; grid.classList.remove('notrans');
-  /* Beim Explodieren wachsen die Quadrate in ihre echte Form */
-  setTimeout(() => grid.classList.remove('heart'), 250 + 3500 * .40);
-  return Promise.all(doors.map(b => {
+  return doors.map(b => {
     const p = pts[(+b.dataset.n - 1) % pts.length];
     const r = b.getBoundingClientRect();
     const bx = r.left - g.left + r.width / 2, by = r.top - g.top + r.height / 2;
@@ -601,7 +687,15 @@ function heartIntro(){
       return `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(0)}deg)`;
     };
     const push = 70 + Math.random() * 70, rot = (Math.random() * 2 - 1) * 170;
-    return b.animate([
+    return {b, at, s, push, rot};
+  });
+}
+function heartIntro(){
+  const tiles = heartSetup();
+  /* Beim Explodieren wachsen die Quadrate in ihre echte Form */
+  setTimeout(() => { if(!PARTY) grid.classList.remove('heart'); }, 250 + 3500 * .40);
+  return Promise.all(tiles.map(({b, at, s, push, rot}) =>
+    b.animate([
       {transform:at(1), offset:0},
       {transform:at(1), offset:.13},
       {transform:at(1.09, 0, s * 1.12), offset:.19},
@@ -610,12 +704,17 @@ function heartIntro(){
       {transform:at(1), offset:.40, easing:'cubic-bezier(.15,.75,.3,1)'},
       {transform:at(1, push, s * 1.35, rot), offset:.55, easing:'cubic-bezier(.5,0,.15,1)'},
       {transform:'none', offset:1}
-    ], {duration:3500, delay:250, fill:'backwards'}).finished.catch(() => {});
-  }));
+    ], {duration:3500, delay:250, fill:'backwards'}).finished.catch(() => {})
+  ));
 }
 
 let shuffleRun = 0;
 async function shuffleGrid(){
+  if(bdayOn && !store.get(PFX + 'torte', false)){
+    /* Klappt etwas an der Torte nicht, bleibt der normale Kalender mit Türchen 25 */
+    return birthdayShow().catch(e => { console.error(e); partyEnd(); grid.classList.remove('shuffling'); });
+  }
+  partyEnd();
   const run = ++shuffleRun;
   const final = randomLayout();
   if(!final) return;
@@ -624,6 +723,9 @@ async function shuffleGrid(){
   placeDoors(final);
   if(!still) await heartIntro();
   if(run !== shuffleRun) return;
+  settleGrid(final);
+}
+function settleGrid(final){
   /* Lesereihenfolge (für VoiceOver) an die neue Anordnung anpassen */
   [...final].sort((a, b) => a.row - b.row || a.col - b.col)
     .forEach(p => grid.appendChild(grid.querySelector(`.door[data-n="${p.n}"]`)));
@@ -674,6 +776,8 @@ function refresh(){
     b.querySelector('.lock').style.display = locked ? '' : 'none';
     b.setAttribute('aria-label', `Türchen ${n}` + (locked ? ', noch verschlossen' : opened.has(n) ? ', geöffnet' : ', bereit zum Öffnen'));
   });
+  gold.hidden = !bdayOn;
+  gold.querySelector('.door').classList.toggle('open', store.get(PFX + 't25', false));
   const left = 24 - simDay;
   if(simDay < 1){
     const k = daysUntilStart();
@@ -1384,6 +1488,372 @@ async function drawVoucher(d, n, e = d.ext, way = 0){
   return {canvas: c, blank};
 }
 
+/* ================= Geburtstag am 25. Dezember =================
+   Die 24 Türchen kommen wie immer aus dem Herz, stapeln sich diesmal aber zu einer Torte.
+   Kerzen auspusten (Mikrofon) oder antippen, dann erscheint das goldene Türchen 25. */
+let BDAY = null, bdayOn = false, PARTY = null;
+const party = $('#party'), gold = $('#gold');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const lessMotion = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* Kacheln je Reihe, von unten nach oben: drei Etagen, zusammen 24 */
+const CAKE_ROWS = [6, 6, 4, 4, 2, 2];
+/* Kerzen: x und y in Kachelbreiten ab Mitte/Unterkante. Die letzte ist die ganz kleine. */
+const CANDLES = [
+  {x:-2.5, y:2, h:.86, c:'#F3D0CB', d:'#E3A9A2'}, {x:2.5,  y:2, h:.86, c:'#CFE0CB', d:'#9FBF9A'},
+  {x:-1.5, y:4, h:.86, c:'#E1D7EC', d:'#B8A5D3'}, {x:1.5,  y:4, h:.86, c:'#F8DCC8', d:'#E8B08C'},
+  {x:-.62, y:6, h:.86, c:'#D3E3EE', d:'#9DBDD6'}, {x:.7,   y:6, h:.86, c:'#F6E7BC', d:'#E3C97A'},
+  {x:0,    y:6, h:1,   c:'#F3D0CB', d:'#C9746E'}, {x:.33,  y:6, h:.42, c:'#FFFDF9', d:'#C9746E', mini:true}
+];
+
+function cakeGeo(){
+  const W = innerWidth, H = innerHeight, ui = ADMIN ? 230 : 190;
+  const t = Math.min((Math.min(W, 560) - 40) / 6, (H - ui - 40) / 7.9);
+  const top = Math.max(30, (H - ui - 7.9 * t) / 2 + 6);
+  return {t, cx:W / 2, base:top + 7.5 * t};
+}
+/* Verschiebung, mit der eine Kachel auf ihrem Platz in der Torte sitzt */
+function cakeSpot(b, geo){
+  const a = grid.offsetParent.getBoundingClientRect();
+  let i = +b.dataset.n - 1, r = 0;
+  while(i >= CAKE_ROWS[r]) i -= CAKE_ROWS[r++];
+  const x = geo.cx + (i - (CAKE_ROWS[r] - 1) / 2) * geo.t, y = geo.base - (r + .5) * geo.t;
+  const bx = a.left + b.offsetLeft + b.offsetWidth / 2, by = a.top + b.offsetTop + b.offsetHeight / 2;
+  const s = (geo.t - 2) / Math.min(b.offsetWidth, b.offsetHeight);
+  const at = (dx = 0, dy = 0, f = 1, rot = 0) => `translate(${(x - bx + dx).toFixed(1)}px,${(y - by + dy).toFixed(1)}px) scale(${(s * f).toFixed(3)}) rotate(${rot.toFixed(0)}deg)`;
+  return {at, x, y};
+}
+const placeCake = geo => [...grid.children].forEach(b => b.style.transform = cakeSpot(b, geo).at());
+
+/* Herz schlägt, explodiert, dann stapeln sich die Kacheln Reihe für Reihe */
+function cakeIntro(geo){
+  const total = 5000, ms = v => v / total;
+  return Promise.all(heartSetup().map(({b, at, s, push, rot}) => {
+    const c = cakeSpot(b, geo), go = 2150 + (+b.dataset.n - 1) * 85;
+    b.style.transform = c.at();
+    return b.animate([
+      {transform:at(1), offset:0},
+      {transform:at(1), offset:ms(455)},
+      {transform:at(1.09, 0, s * 1.12), offset:ms(665)},
+      {transform:at(1), offset:ms(875)},
+      {transform:at(1.09, 0, s * 1.12), offset:ms(1085)},
+      {transform:at(1), offset:ms(1400), easing:'cubic-bezier(.15,.75,.3,1)'},
+      {transform:at(1, push, s * 1.35, rot), offset:ms(1925)},
+      {transform:at(1, push + 8, s * 1.35, rot * 1.06), offset:ms(go), easing:'cubic-bezier(.45,0,.2,1)'},
+      {transform:c.at(0, -26, 1.04), offset:ms(go + 520), easing:'cubic-bezier(.5,0,.9,.6)'},
+      {transform:c.at(), offset:ms(go + 680)},
+      {transform:c.at(), offset:1}
+    ], {duration:total, delay:250, fill:'backwards'}).finished.catch(() => {});
+  }));
+}
+
+function cakeSVG(geo){
+  const t = geo.t, f = v => v.toFixed(1);
+  /* Zuckerguss mit Tropfen, pro Etage */
+  const icing = (w, top, seed) => {
+    const n = Math.round(w / t * 2), step = w / n, R = w / 2 + 1, up = top - .1 * t, low = top + .13 * t, g = step * .19, r = step * .31;
+    let rand = seed, d = `M${f(-R)} ${f(low)} V${f(up + .1 * t)} Q${f(-R)} ${f(up)} ${f(-R + .12 * t)} ${f(up)} H${f(R - .12 * t)} Q${f(R)} ${f(up)} ${f(R)} ${f(up + .1 * t)}`;
+    let x = R;
+    for(let k = 0; k < n; k++){
+      rand = (rand * 9301 + 49297) % 233280;
+      const len = low + (.02 + rand / 233280 * .26) * t, last = k === n - 1, rr = last ? (x + R) / 2 : r;
+      d += ` V${f(len)} A${f(rr)} ${f(rr)} 0 0 1 ${f(x - 2 * rr)} ${f(len)}`; x -= 2 * rr;
+      if(!last){ d += ` V${f(low + g)} A${f(g)} ${f(g)} 0 0 0 ${f(x - 2 * g)} ${f(low + g)}`; x -= 2 * g; }
+    }
+    let pearls = '';
+    const cols = ['#E3A9A2', '#9DBDD6', '#E3C97A', '#9FBF9A', '#B8A5D3'], m = Math.round(w / t * 3);
+    for(let k = 0; k < m; k++) pearls += `<circle cx="${f(-w / 2 + (k + .5) * w / m)}" cy="${f(top + (k % 2 ? .04 : -.01) * t)}" r="${f(.035 * t)}" fill="${cols[k % cols.length]}"/>`;
+    return `<path d="${d}Z" fill="#FFF9F0"/>${pearls}`;
+  };
+  const cream = (w, y) => { const m = Math.round(w / t * 4); let o = ''; for(let k = 0; k < m; k++) o += `<circle cx="${f(-w / 2 + (k + .5) * w / m)}" cy="${f(y)}" r="${f(w / m * .56)}" fill="#FFF9F0"/>`; return o; };
+  const candle = (c, i) => {
+    const w = (c.mini ? .11 : .16) * t, h = c.h * t, k = (c.mini ? .62 : 1) * t, x = c.x * t, y = -c.y * t, top = y - h;
+    let stripes = '';
+    for(let q = 0; q < Math.floor(h / (w * 1.1)); q++) stripes += `<path d="M${f(x - w / 2)} ${f(y - q * w * 1.1 - .1 * w)} l${f(w)} ${f(-w * .55)}" stroke="${c.d}" stroke-width="${f(w * .3)}"/>`;
+    const F = (a, b) => `M0 0C${f(a * k)} ${f(-.05 * k)} ${f(a * .95 * k)} ${f(-b * .5 * k)} 0 ${f(-b * k)}C${f(-a * .95 * k)} ${f(-b * .5 * k)} ${f(-a * k)} ${f(-.05 * k)} 0 0Z`;
+    return `<g class="candle" data-i="${i}">
+      <circle class="glow" cx="${f(x)}" cy="${f(top - .28 * k)}" r="${f(.95 * k)}" fill="url(#cakeGlow)"/>
+      <rect x="${f(x - w / 2)}" y="${f(top)}" width="${f(w)}" height="${f(h)}" rx="${f(w * .22)}" fill="${c.c}"/>${stripes}
+      <path d="M${f(x)} ${f(top)}v${f(-.09 * k)}" stroke="#5B4A46" stroke-width="1.6" stroke-linecap="round"/>
+      <g transform="translate(${f(x)} ${f(top - .05 * k)})"><g class="fire"><g class="lean"><g class="flick" style="animation-delay:-${(i * .37 % .9).toFixed(2)}s">
+        <path d="${F(.15, .52)}" fill="#F6A93B"/><path d="${F(.08, .3)}" fill="#FFF3BF"/></g></g></g>
+        <path class="smoke" d="M0 ${f(-.1 * k)}q${f(.09 * k)} ${f(-.12 * k)} 0 ${f(-.24 * k)}t0 ${f(-.24 * k)}" fill="none" stroke="#F3EDE8" stroke-width="2.4" stroke-linecap="round"/></g>
+    </g>`;
+  };
+  return `<svg class="cake" aria-hidden="true"><defs><radialGradient id="cakeGlow"><stop offset="0" stop-color="#FFD98A" stop-opacity=".6"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient></defs>
+    <g transform="translate(${f(geo.cx)} ${f(geo.base)})">
+      <ellipse cx="0" cy="${f(.16 * t)}" rx="${f(3.3 * t)}" ry="${f(.2 * t)}" fill="#E5D5C8"/><ellipse cx="0" cy="${f(.1 * t)}" rx="${f(3.3 * t)}" ry="${f(.18 * t)}" fill="#FFFDF9"/>
+      ${CANDLES.map(candle).join('')}
+      <g class="icing">${cream(6 * t, 0)}${icing(6 * t, -2 * t, 11)}${cream(4 * t, -2.1 * t)}${icing(4 * t, -4 * t, 77)}${cream(2 * t, -4.1 * t)}${icing(2 * t, -6 * t, 5)}</g>
+    </g></svg>`;
+}
+
+function partyUI(title, text, btn){
+  const ui = party.querySelector('.party-ui'); if(!ui) return;
+  ui.classList.remove('listening');
+  ui.innerHTML = `<p class="t">${title}</p><p class="s">${text}</p>${btn ? `<button class="btn">${icon('i-voice')}${btn}</button>` : ''}`;
+  if(btn) ui.querySelector('.btn').onclick = () => blowStart(PARTY);
+}
+const askMic = () => partyUI('Puste die Kerzen aus!', 'Dafür muss Dein Mikrofon an sein: Tippe auf den Knopf und danach auf <b>„Erlauben“</b>.', 'Mikrofon anmachen');
+
+function drawCake(P){
+  party.querySelector('svg.cake')?.remove();
+  party.insertAdjacentHTML('afterbegin', cakeSVG(P.geo));
+  party.querySelectorAll('.candle').forEach((c, i) => c.classList.add(P.out.has(i) ? 'gone' : P.ready ? 'lit' : 'new'));
+}
+
+async function birthdayShow(){
+  const run = ++shuffleRun;
+  partyEnd();
+  const final = randomLayout();
+  if(!final) return;
+  const P = PARTY = {geo:null, final, out:new Set(), ready:false, over:false, mic:null, still:lessMotion()};
+  window.scrollTo(0, 0);
+  document.body.style.overflow = 'hidden';
+  document.body.classList.add('is-party');
+  grid.classList.add('shuffling');
+  gold.hidden = false; gold.classList.add('secret');
+  party.innerHTML = '<div class="party-ui" aria-live="polite"></div>';
+  placeDoors(final);
+  P.geo = cakeGeo();
+  if(P.still){
+    heartSetup(); placeCake(P.geo); document.body.classList.add('party-stage');
+  } else {
+    setTimeout(() => { if(PARTY === P) document.body.classList.add('party-stage'); }, 1700);
+    await cakeIntro(P.geo);
+  }
+  if(PARTY !== P || run !== shuffleRun) return;
+  drawCake(P); void party.offsetWidth; party.classList.add('on');
+  await wait(700); if(PARTY !== P) return;
+  document.body.classList.add('party-night');
+  await wait(700);
+  for(let i = 0; i < CANDLES.length; i++){
+    if(PARTY !== P) return;
+    party.querySelector(`.candle[data-i="${i}"]`)?.classList.add('lit');
+    await wait(210);
+  }
+  await wait(400); if(PARTY !== P) return;
+  P.ready = true;
+  askMic(); party.classList.add('ready');
+}
+
+function blowOut(P, i){
+  if(P.over || !P.ready || P.out.has(i)) return;
+  P.out.add(i);
+  const c = party.querySelector(`.candle[data-i="${i}"]`);
+  if(c){ c.classList.remove('lit', 'new'); c.classList.add('out'); }
+  if(P.out.size === CANDLES.length) birthdayFinale(P);
+}
+
+/* Antippen geht immer, auch ohne Mikrofon: die nächste brennende Kerze geht aus */
+party.addEventListener('pointerdown', ev => {
+  const P = PARTY;
+  if(!P || !P.ready || P.over || ev.target.closest('.party-ui .btn')) return;
+  P.mic?.wake();
+  const {t, cx, base} = P.geo;
+  let best = -1, near = Math.max(46, t * .9);
+  CANDLES.forEach((c, i) => {
+    if(P.out.has(i)) return;
+    const x = cx + c.x * t, y0 = base - c.y * t, y1 = y0 - (c.h + .5) * t;
+    const d = Math.hypot(ev.clientX - x, ev.clientY - Math.min(y0, Math.max(y1, ev.clientY)));
+    if(d < near){ near = d; best = i; }
+  });
+  if(best >= 0) blowOut(P, best);
+});
+
+/* Mikrofon: nur Lautstärke messen, nichts wird aufgenommen oder verschickt */
+async function blowStart(P){
+  if(!P || P.over || P.asking || P.mic) return;
+  P.asking = true;
+  let ac = null, stream = null;
+  try{
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    ac.resume().catch(() => {});
+    stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+  }catch(e){
+    ac?.close().catch(() => {}); P.asking = false;
+    if(PARTY === P && !P.over) partyUI('Tippe die Kerzen aus!', 'Das Mikrofon ist nicht an. Das macht nichts: Tippe die Kerzen einfach nacheinander an.');
+    return;
+  }
+  P.asking = false;
+  const stop = () => { P.mic = null; stream.getTracks().forEach(x => x.stop()); ac.close().catch(() => {}); party.style.setProperty('--wind', 0); };
+  if(PARTY !== P || P.over || document.hidden){ stop(); return; }
+  ac.resume().catch(() => {});
+  const an = ac.createAnalyser(); an.fftSize = 1024;
+  ac.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  P.mic = {stop, wake:() => ac.resume().catch(() => {})};
+  partyUI('Jetzt pusten!', 'Puste kräftig unten ins Handy. Antippen geht auch.');
+  party.querySelector('.party-ui').classList.add('listening');
+  const t0 = performance.now();
+  let last = t0, floor = 0, seen = 0, wind = 0, blown = 0;
+  const tick = now => {
+    if(!P.mic || P.mic.stop !== stop) return;
+    const dt = Math.min(60, now - last); last = now;
+    an.getFloatTimeDomainData(buf);
+    let sum = 0; for(const v of buf) sum += v * v;
+    const rms = Math.sqrt(sum / buf.length);
+    /* Grundrauschen im Raum: sinkt schnell, steigt nur langsam */
+    if(seen < 300){ floor = seen ? Math.min(.04, floor * .8 + rms * .2) : Math.min(.04, rms); seen += dt; }
+    else {
+      floor += (rms - floor) * (rms < floor ? .1 : .002);
+      /* Je länger es dauert, desto leichter gehen die Kerzen aus */
+      const ease = Math.max(.45, 1 - (now - t0) / 22000);
+      const limit = Math.min(.14, Math.max(.035, floor * 3.2)) * ease;
+      const on = rms > limit;
+      wind += ((on ? Math.min(1, .45 + rms / limit * .12) : 0) - wind) * .22;
+      party.style.setProperty('--wind', wind.toFixed(2));
+      blown = on ? blown + dt : Math.max(0, blown - dt * .5);
+      if(blown > 260){ blown = 0; const i = CANDLES.findIndex((c, k) => !P.out.has(k)); if(i >= 0) blowOut(P, i); }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+/* App im Hintergrund: Mikrofon aus, beim Zurückkommen wieder der Hinweis mit Knopf */
+function micPause(P){ if(P.mic){ P.mic.stop(); if(!P.over) askMic(); } }
+
+async function birthdayFinale(P){
+  P.over = true;
+  store.set(PFX + 'torte', true);
+  P.mic?.stop();
+  party.classList.remove('ready');
+  await wait(1100); if(PARTY !== P) return;
+  document.body.classList.remove('party-night');
+  confetti(P.geo);
+  await wait(500); if(PARTY !== P) return;
+  party.classList.remove('on'); gold.classList.remove('secret');
+  if(!P.still){
+    /* Das goldene Türchen steigt aus der Torte und nimmt oben Platz */
+    const r = gold.getBoundingClientRect();
+    const dx = P.geo.cx - r.left - r.width / 2, dy = P.geo.base - 3 * P.geo.t - r.top - r.height / 2;
+    const at = (y, s, rot) => `translate(${dx.toFixed(1)}px,${(dy + y).toFixed(1)}px) scale(${s}) rotate(${rot}deg)`;
+    gold.animate([
+      {transform:at(40, .05, -14), opacity:0, offset:0, easing:'cubic-bezier(.2,1.3,.4,1)'},
+      {opacity:1, offset:.08},
+      {transform:at(-20, 1, 0), offset:.28},
+      {transform:at(-26, 1.02, 0), offset:.55, easing:'cubic-bezier(.5,0,.15,1)'},
+      {transform:'none', offset:1}
+    ], {duration:3400});
+    await wait(1870); if(PARTY !== P) return;
+    document.body.classList.remove('party-stage');
+    grid.classList.remove('heart');
+    await Promise.all([...grid.children].map(b => {
+      const c = cakeSpot(b, P.geo), a = Math.atan2(c.y - (P.geo.base - 3 * P.geo.t), c.x - P.geo.cx), k = 60 + Math.random() * 60;
+      b.style.transform = '';
+      return b.animate([
+        {transform:c.at(), easing:'cubic-bezier(.15,.75,.3,1)'},
+        {transform:c.at(Math.cos(a) * k, Math.sin(a) * k, 1.25, (Math.random() * 2 - 1) * 90), offset:.28, easing:'cubic-bezier(.5,0,.15,1)'},
+        {transform:'none'}
+      ], {duration:1900}).finished.catch(() => {});
+    }));
+    if(PARTY !== P) return;
+  }
+  settleGrid(P.final);
+  partyEnd();
+}
+
+function partyEnd(){
+  if(!PARTY) return;
+  PARTY.mic?.stop(); PARTY = null;
+  document.body.classList.remove('is-party', 'party-stage', 'party-night');
+  document.body.style.overflow = '';
+  party.classList.remove('on', 'ready'); party.innerHTML = '';
+  gold.classList.remove('secret');
+  grid.classList.remove('heart');
+  [...grid.children].forEach(b => { b.getAnimations().forEach(x => { if(!(x instanceof CSSTransition)) x.cancel(); }); b.style.transform = ''; });
+}
+addEventListener('resize', () => {
+  const P = PARTY;
+  if(!P || !P.ready || P.over) return;
+  P.geo = cakeGeo();
+  [...grid.children].forEach(b => b.style.setProperty('--sq', Math.min(b.offsetWidth, b.offsetHeight) + 'px'));
+  placeCake(P.geo); drawCake(P);
+});
+
+function confetti(geo){
+  if(lessMotion()) return;
+  const cv = document.createElement('canvas'); cv.className = 'confetti'; cv.setAttribute('aria-hidden', 'true');
+  const k = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, ctx = cv.getContext('2d');
+  cv.width = W * k; cv.height = H * k; ctx.scale(k, k); document.body.appendChild(cv);
+  const cols = ['#E3A9A2', '#9FBF9A', '#9DBDD6', '#E3C97A', '#B8A5D3', '#E8B08C', '#C9746E'];
+  const bits = Array.from({length:170}, (_, i) => {
+    const rain = i >= 80, a = -Math.PI / 2 + (Math.random() - .5) * 2.1, v = 380 + Math.random() * 420;
+    return {x:rain ? Math.random() * W : geo.cx, y:rain ? -20 - Math.random() * H * .9 : geo.base - 5 * geo.t, vx:rain ? (Math.random() - .5) * 50 : Math.cos(a) * v, vy:rain ? 130 + Math.random() * 90 : Math.sin(a) * v,
+      w:5 + Math.random() * 6, h:7 + Math.random() * 8, r:Math.random() * 6, vr:(Math.random() - .5) * 9, p:Math.random() * 6, c:cols[i % cols.length]};
+  });
+  const t0 = performance.now(); let last = t0;
+  const step = now => {
+    const dt = Math.min(.05, (now - last) / 1000), age = (now - t0) / 1000; last = now;
+    ctx.clearRect(0, 0, W, H); ctx.globalAlpha = Math.max(0, Math.min(1, (6.5 - age) / 1.2));
+    for(const b of bits){
+      b.vy += (190 - b.vy) * 1.5 * dt; b.vx *= 1 - .9 * dt; b.x += (b.vx + Math.sin(age * 2.4 + b.p) * 26) * dt; b.y += b.vy * dt; b.r += b.vr * dt;
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.scale(1, Math.cos(age * 5 + b.p)); ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
+    }
+    if(age < 6.5) requestAnimationFrame(step); else cv.remove();
+  };
+  requestAnimationFrame(step);
+}
+
+/* Hinter Türchen 25: der Glückwunsch schreibt sich von Hand. Antippen schreibt ihn sofort fertig. */
+gold.querySelector('.door').onclick = () => {
+  if(PARTY) return;
+  if(store.get(PFX + 't25', false)){ openBirthday(); return; }
+  store.set(PFX + 't25', true); refresh();
+  const r = gold.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 30);
+  setTimeout(openBirthday, 850);
+};
+function openBirthday(){
+  cleanup.forEach(f => f()); cleanup = [];
+  sheet.innerHTML = `
+    <div class="grabber"></div>
+    <div class="sheet-head">
+      <div><div class="eyebrow">${dateLabel(25)}</div><h2 id="sheetTitle">Türchen 25</h2></div>
+      <button class="close" aria-label="Schließen">${icon('i-x')}</button>
+    </div>
+    <div class="wish" role="group" aria-label="${esc(BDAY.paras.join(' ')).replace(/"/g, '&quot;')}">
+      <svg class="deco" viewBox="0 0 92 92" aria-hidden="true">
+        <ellipse cx="46" cy="82" rx="42" ry="5" fill="#EADFD5"/><rect x="12" y="54" width="68" height="27" rx="6" fill="#F3D0CB"/><rect x="24" y="33" width="44" height="23" rx="6" fill="#D3E3EE"/>
+        <path d="M12 62v-3a6 6 0 0 1 6-6h56a6 6 0 0 1 6 6v3c-4 5-8 5-11 0-4 6-8 6-12 0-3 5-7 5-11 0-4 6-8 6-12 0-3 5-7 5-11 0-3 5-7 5-11 0z" fill="#FFF9F0"/>
+        <path d="M24 41v-2a6 6 0 0 1 6-6h32a6 6 0 0 1 6 6v2c-3 5-8 5-11 0-3 5-8 5-11 0-3 5-8 5-11 0-3 5-8 5-11 0z" fill="#FFF9F0"/>
+        ${[[34, '#CFE0CB'], [46, '#E3C97A'], [58, '#E1D7EC']].map(([x, c]) => `<rect x="${x - 2}" y="19" width="4" height="15" rx="1" fill="${c}"/><path d="M${x} 17c4-3 2-7 0-10-2 3-4 7 0 10z" fill="#F6A93B"/>`).join('')}
+      </svg>
+      <div class="txt" aria-hidden="true">${BDAY.paras.map(p => `<p>${graphemes(p).map(c => `<span class="c">${esc(c)}</span>`).join('')}</p>`).join('')}</div>${PEN}
+    </div>
+    <div class="again"><button class="btn soft">${icon('m-cake')}Torte nochmal ansehen</button></div>`;
+  sheet.querySelector('.close').onclick = closeSheet;
+  sheet.querySelector('.again .btn').onclick = () => { closeSheet(); setTimeout(() => birthdayShow().catch(() => { partyEnd(); grid.classList.remove('shuffling'); }), 450); };
+  const wish = sheet.querySelector('.wish'), pen = wish.querySelector('.pen'), chars = [...wish.querySelectorAll('.c')];
+  let shown = 0, alive = true, t0 = 0, acc = 0;
+  const when = chars.map((c, i) => {
+    const ch = c.textContent, first = i > 0 && !c.previousElementSibling;
+    acc += first ? 7 : /[.!?]/.test(ch) ? 5 : /,/.test(ch) ? 3 : ch === ' ' ? .7 : 1;
+    return acc / 10.5;
+  });
+  const writeTo = k => { for(; shown < k; shown++) chars[shown].classList.add('w'); };
+  const done = () => { alive = false; writeTo(chars.length); wish.classList.remove('inking'); };
+  wish.onclick = done;
+  cleanup.push(() => alive = false);
+  const tick = now => {
+    if(!alive) return;
+    if(!t0) t0 = now + 900;
+    let k = shown; while(k < when.length && when[k] <= (now - t0) / 1000) k++;
+    writeTo(k);
+    if(k >= chars.length){ done(); return; }
+    if(k){
+      const c = chars[k - 1], wob = Math.sin(now / 110) * 1.2;
+      const x = c.offsetLeft + c.offsetWidth, y = c.offsetTop + c.offsetHeight * .78;
+      pen.style.transform = `translate(${(x - 3 + wob).toFixed(1)}px,${(y - 51 - Math.abs(wob)).toFixed(1)}px)`;
+      wish.classList.add('inking');
+    }
+    requestAnimationFrame(tick);
+  };
+  if(lessMotion()) done(); else requestAnimationFrame(tick);
+  overlay.classList.add('show'); sheet.classList.add('show'); sheet.scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+  sheet.querySelector('.close').focus({preventScroll:true});
+}
+
 /* ================= Effekte ================= */
 function burst(x, y, count = 16){
   const cols = ['#F3D0CB','#CFE0CB','#D3E3EE','#F6E7BC','#E1D7EC','#E3A9A2','#E3C97A'];
@@ -1464,6 +1934,15 @@ function unlockedDay(){
   if(y === Y && m === 12) return Math.min(d, 24);
   return 24;
 }
+/* Ab dem 25. Dezember: Geburtstag. Fehlt die Datei, läuft der Kalender normal weiter. */
+function birthdayDue(){
+  const {year:y, month:m, day:d} = berlin(NOW), Y = META.year;
+  return y > Y || (y === Y && m === 12 && d >= 25);
+}
+async function loadBirthday(){
+  if(!BDAY) try{ BDAY = await decryptJSON('25.bin'); }catch(e){}
+  return !!BDAY;
+}
 function daysUntilStart(){
   const {year:y, month:m, day:d} = berlin(NOW);
   return Math.round((Date.UTC(META.year, 11, 1) - Date.UTC(y, m - 1, d)) / 864e5);
@@ -1508,8 +1987,8 @@ async function enter(site, admin){
   document.body.classList.toggle('admin', ADMIN);
   opened = new Set(store.get(PFX + 'opened', []));
   applySite(site);
-  if(ADMIN){ simDay = todayN = store.get(PFX + 'day', 24); $('#simDayLbl').textContent = `${simDay}. Dez`; await loadDays(24); }
-  else { simDay = unlockedDay(); await loadDays(simDay); }
+  if(ADMIN){ await loadDays(24); await loadBirthday(); useAdminDay(store.get(PFX + 'day', 24)); }
+  else { simDay = unlockedDay(); await loadDays(simDay); bdayOn = birthdayDue() && await loadBirthday(); }
   buildGrid();
   document.body.classList.add('ready');
   gate.classList.add('gone');
@@ -1562,7 +2041,7 @@ $('#gateForm').onsubmit = async ev => {
 /* Kommt sie nach mehr als einer Minute zurück, wird neu gemischt */
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', async () => {
-  if(document.hidden){ hiddenAt = Date.now(); return; }
+  if(document.hidden){ hiddenAt = Date.now(); if(PARTY) micPause(PARTY); return; }
   if(!document.body.classList.contains('ready')) return;
   const away = Date.now() - hiddenAt > 60000;
   try{
@@ -1570,21 +2049,40 @@ document.addEventListener('visibilitychange', async () => {
       await loadMeta();
       const before = simDay, beforeToday = todayN;
       const next = unlockedDay();
-      if(next > before){ await loadDays(next); simDay = next; buildGrid(); return; }
+      const party25 = !bdayOn && birthdayDue() && await loadBirthday();
+      if(next > before || party25){
+        await loadDays(next); simDay = next;
+        if(party25){ bdayOn = true; closeLightbox(); if(sheet.classList.contains('show')) closeSheet(); }
+        buildGrid(); return;
+      }
       if(todayN !== beforeToday) refresh();
     }
   }catch(e){}
-  if(away && !sheet.classList.contains('show') && !$('#lightbox').classList.contains('show')) shuffleGrid();
+  if(away && !PARTY && !sheet.classList.contains('show') && !$('#lightbox').classList.contains('show')) shuffleGrid();
 });
 
 /* Marcs Vorschau: Tag frei wählen, alles zurücksetzen, abmelden */
-function setAdminDay(n){ simDay = todayN = Math.min(24, Math.max(1, n)); store.set(PFX + 'day', simDay); $('#simDayLbl').textContent = `${simDay}. Dez`; refresh(); }
-$('#prevDay').onclick = () => setAdminDay(simDay - 1);
-$('#nextDay').onclick = () => setAdminDay(simDay + 1);
+/* Tag 25 ist der Geburtstag: Beim ersten Mal kommt die Torte, danach nur das goldene Türchen */
+let adminDay = 24;
+function useAdminDay(n){
+  adminDay = Math.min(BDAY ? 25 : 24, Math.max(1, n));
+  simDay = Math.min(24, adminDay); bdayOn = adminDay === 25; todayN = bdayOn ? 0 : simDay;
+  $('#simDayLbl').textContent = `${adminDay}. Dez`;
+}
+function setAdminDay(n){
+  useAdminDay(n); store.set(PFX + 'day', adminDay);
+  if(PARTY){ shuffleRun++; partyEnd(); grid.classList.remove('shuffling'); }
+  refresh();
+  if(bdayOn && !store.get(PFX + 'torte', false)) shuffleGrid();
+}
+$('#prevDay').onclick = () => setAdminDay(adminDay - 1);
+$('#nextDay').onclick = () => setAdminDay(adminDay + 1);
 $('#resetAll').onclick = () => {
   opened = new Set(); store.set(PFX + 'opened', []);
   for(let i = 1; i <= 24; i++) try{ localStorage.removeItem(PFX + 'quiz-' + i); }catch(e){}
+  for(const k of ['torte', 't25']) try{ localStorage.removeItem(PFX + k); }catch(e){}
   refresh(); toast('Alle Türchen wieder zu');
+  if(bdayOn) shuffleGrid();
 };
 $('#logout').onclick = () => {
   if(!confirm('Abmelden? Danach ist das Passwort wieder nötig.')) return;
